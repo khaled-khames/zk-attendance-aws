@@ -216,7 +216,7 @@ resource "aws_apigatewayv2_api" "dashboard" {
   protocol_type = "HTTP"
 
   cors_configuration {
-    allow_origins = compact([local.site_url, var.dev_origin])
+    allow_origins = compact(concat([local.site_url, var.dev_origin], var.portfolio_origins))
     allow_methods = ["GET", "POST", "PUT", "OPTIONS"]
     allow_headers = ["authorization", "content-type"]
     max_age       = 3600

@@ -57,6 +57,12 @@ variable "dashboard_certificate_arn" {
   default     = ""
 }
 
+variable "portfolio_origins" {
+  description = "Extra CORS origins that serve the dashboard under a path, e.g. https://khaledkhames.com/attendance/."
+  type        = list(string)
+  default     = ["https://khaledkhames.com", "https://www.khaledkhames.com"]
+}
+
 variable "dev_origin" {
   description = "Extra CORS origin for local development, e.g. http://localhost:8000. Empty in production."
   type        = string
