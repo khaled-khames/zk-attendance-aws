@@ -44,3 +44,33 @@ variable "log_retention_days" {
   type    = number
   default = 14
 }
+
+variable "dashboard_domain" {
+  description = "Optional custom domain for the dashboard (e.g. attendance.khaledkhames.com)."
+  type        = string
+  default     = ""
+}
+
+variable "dashboard_certificate_arn" {
+  description = "ACM certificate in us-east-1 for dashboard_domain."
+  type        = string
+  default     = ""
+}
+
+variable "dev_origin" {
+  description = "Extra CORS origin for local development, e.g. http://localhost:8000. Empty in production."
+  type        = string
+  default     = ""
+}
+
+variable "demo_username" {
+  description = "Public demo login (shown on the sign-in page)."
+  type        = string
+  default     = "demo@attendance.demo"
+}
+
+variable "demo_password" {
+  description = "Public demo password: not a secret, the nightly job resets it daily."
+  type        = string
+  default     = "Demo-Attendance-2026"
+}

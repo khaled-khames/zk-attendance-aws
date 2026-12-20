@@ -15,3 +15,35 @@ output "table_name" {
 output "simulator_function" {
   value = aws_lambda_function.simulator.function_name
 }
+
+output "dashboard_url" {
+  value = local.site_url
+}
+
+output "site_bucket" {
+  value = aws_s3_bucket.site.bucket
+}
+
+output "site_distribution_id" {
+  value = aws_cloudfront_distribution.site.id
+}
+
+output "api_url" {
+  value = aws_apigatewayv2_api.dashboard.api_endpoint
+}
+
+output "user_pool_id" {
+  value = aws_cognito_user_pool.main.id
+}
+
+output "user_pool_client_id" {
+  value = aws_cognito_user_pool_client.web.id
+}
+
+output "demo_username" {
+  value = var.demo_username
+}
+
+output "demo_password" {
+  value = var.demo_password
+}

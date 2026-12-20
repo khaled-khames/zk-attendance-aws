@@ -166,3 +166,38 @@ output "deploy_role_arn" {
   description = "Put this in the GitHub repo variable AWS_DEPLOY_ROLE_ARN"
   value       = aws_iam_role.deploy.arn
 }
+
+# Added for the dashboard (step 3): Cognito, API Gateway and the site bucket.
+resource "aws_iam_role_policy" "dashboard" {
+  name = "dashboard"
+  role = aws_iam_role.deploy.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid      = "CognitoCreate"
+        Effect   = "Allow"
+        Action   = ["cognito-idp:CreateUserPool", "cognito-idp:ListUserPools", "cognito-idp:ListTagsForResource"]
+        Resource = "*"
+      },
+      {
+        Sid      = "CognitoPool"
+        Effect   = "Allow"
+        Action   = ["cognito-idp:*"]
+        Resource = "arn:aws:cognito-idp:${var.region}:${local.account}:userpool/*"
+      },
+      {
+        Sid      = "HttpApi"
+        Effect   = "Allow"
+        Action   = ["apigateway:*"]
+        Resource = "arn:aws:apigateway:${var.region}::/*"
+      },
+      {
+        Sid      = "SiteBucket"
+        Effect   = "Allow"
+        Action   = ["s3:*"]
+        Resource = ["arn:aws:s3:::${local.prefix}-site-*", "arn:aws:s3:::${local.prefix}-site-*/*"]
+      },
+    ]
+  })
+}

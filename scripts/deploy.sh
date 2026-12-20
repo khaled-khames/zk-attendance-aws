@@ -39,7 +39,32 @@ case "${1:-apply}" in
     terraform init -input=false -reconfigure \
       -backend-config="bucket=${STATE_BUCKET}" -backend-config="region=${REGION}"
     terraform apply -input=false -auto-approve -var "region=${REGION}" ${TF_EXTRA_ARGS:-}
-    terraform output
+    out() { terraform output -raw "$1"; }
+    TABLE=$(out table_name); POOL=$(out user_pool_id); CLIENT=$(out user_pool_client_id)
+    API=$(out api_url); BUCKET=$(out site_bucket); DIST=$(out site_distribution_id)
+    DEVICES=$(out device_server_address); DEMO_USER=$(out demo_username); DEMO_PW=$(out demo_password)
+    URL=$(out dashboard_url)
+    cd "$ROOT"
+
+    echo ">> seeding demo company"
+    python3 scripts/seed_demo.py --table "$TABLE" --pool "$POOL" --demo-user "$DEMO_USER" --demo-password "$DEMO_PW"
+
+    echo ">> publishing dashboard"
+    BUILD=$(mktemp -d)
+    cp site/* "$BUILD"/
+    cat > "$BUILD/config.js" <<CFG
+window.APP_CONFIG = {
+  region: "${REGION}",
+  clientId: "${CLIENT}",
+  apiUrl: "${API}",
+  deviceServer: "${DEVICES}",
+  demoUser: "${DEMO_USER}",
+  demoPassword: "${DEMO_PW}"
+};
+CFG
+    aws s3 sync "$BUILD" "s3://${BUCKET}/" --delete --cache-control "no-cache" --only-show-errors
+    aws cloudfront create-invalidation --distribution-id "$DIST" --paths "/*" --query Invalidation.Id --output text
+    echo ">> dashboard: ${URL}"
     ;;
   backfill)
     DAYS="${2:-14}"

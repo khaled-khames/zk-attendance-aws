@@ -35,6 +35,10 @@ jobs:
         with:
           terraform_version: 1.10.5
           terraform_wrapper: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install boto3
       - run: bash scripts/deploy.sh apply
         env:
           TF_EXTRA_ARGS: ${{ vars.TF_EXTRA_ARGS }}

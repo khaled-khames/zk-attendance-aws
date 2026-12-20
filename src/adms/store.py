@@ -180,20 +180,24 @@ class Store:
     # ---------- users ----------
 
     def upsert_users(self, tenant_id: str, sn: str, users: list[UserRecord]) -> int:
-        with self.table.batch_writer(overwrite_by_pkeys=["PK", "SK"]) as batch:
-            for u in users:
-                batch.put_item(
-                    Item={
-                        "PK": f"TENANT#{tenant_id}",
-                        "SK": f"EMP#{u.pin}",
-                        "pin": u.pin,
-                        "name": u.name,
-                        "privilege": u.privilege,
-                        "card_set": bool(u.card and u.card != "0"),  # never store the card number itself
-                        "seen_on": sn,
-                        "updated_at": _now_iso(),
-                    }
-                )
+        """Users reported by a device. Never overwrites dashboard-owned fields (shift, name)."""
+        for u in users:
+            self.table.update_item(
+                Key={"PK": f"TENANT#{tenant_id}", "SK": f"EMP#{u.pin}"},
+                UpdateExpression=(
+                    "SET pin = :p, #nm = if_not_exists(#nm, :n), privilege = :pr, "
+                    "card_set = :c, seen_on = :s, updated_at = :u"
+                ),
+                ExpressionAttributeNames={"#nm": "name"},
+                ExpressionAttributeValues={
+                    ":p": u.pin,
+                    ":n": u.name,
+                    ":pr": u.privilege,
+                    ":c": bool(u.card and u.card != "0"),  # never store the card number itself
+                    ":s": sn,
+                    ":u": _now_iso(),
+                },
+            )
         return len(users)
 
     # ---------- commands ----------
@@ -258,3 +262,69 @@ class Store:
             if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
                 return False  # a device cannot complete another device's command
             raise
+
+    # ---------- tenants (dashboard side) ----------
+
+    def put_tenant(self, tenant_id: str, company: str) -> None:
+        self.table.put_item(
+            Item={
+                "PK": f"TENANT#{tenant_id}",
+                "SK": "META",
+                "tenant_id": tenant_id,
+                "company": company,
+                "created_at": _now_iso(),
+                "GSI1PK": "TENANTS",
+                "GSI1SK": tenant_id,
+            },
+            ConditionExpression="attribute_not_exists(PK)",
+        )
+
+    def get_tenant(self, tenant_id: str) -> dict | None:
+        return self.table.get_item(Key={"PK": f"TENANT#{tenant_id}", "SK": "META"}).get("Item")
+
+    def list_tenants(self) -> list[str]:
+        resp = self.table.query(IndexName="GSI1", KeyConditionExpression=Key("GSI1PK").eq("TENANTS"))
+        return [i["tenant_id"] for i in resp.get("Items", [])]
+
+    def list_employees(self, tenant_id: str) -> list[dict]:
+        resp = self.table.query(
+            KeyConditionExpression=Key("PK").eq(f"TENANT#{tenant_id}") & Key("SK").begins_with("EMP#"),
+        )
+        return resp.get("Items", [])
+
+    def get_employee(self, tenant_id: str, pin: str) -> dict | None:
+        return self.table.get_item(Key={"PK": f"TENANT#{tenant_id}", "SK": f"EMP#{pin}"}).get("Item")
+
+    def update_employee(self, tenant_id: str, pin: str, fields: dict) -> None:
+        """Dashboard-owned fields only (name, shift). Creates the employee if missing."""
+        names = {f"#f{i}": k for i, k in enumerate(fields)}
+        values = {f":v{i}": v for i, v in enumerate(fields.values())}
+        values.update({":p": pin, ":u": _now_iso()})
+        sets = ["pin = :p", "updated_at = :u"] + [f"#f{i} = :v{i}" for i in range(len(fields))]
+        kwargs = {"ExpressionAttributeNames": names} if names else {}
+        self.table.update_item(
+            Key={"PK": f"TENANT#{tenant_id}", "SK": f"EMP#{pin}"},
+            UpdateExpression="SET " + ", ".join(sets),
+            ExpressionAttributeValues=values,
+            **kwargs,
+        )
+
+    def delete_employee(self, tenant_id: str, pin: str) -> None:
+        self.table.delete_item(Key={"PK": f"TENANT#{tenant_id}", "SK": f"EMP#{pin}"})
+
+    def list_commands(self, sn: str, limit: int = 20) -> list[dict]:
+        resp = self.table.query(
+            KeyConditionExpression=Key("PK").eq(f"DEVICE#{sn}") & Key("SK").begins_with("CMD#"),
+            ScanIndexForward=False,
+            Limit=limit,
+        )
+        return resp.get("Items", [])
+
+    def save_day_results(self, tenant_id: str, day: str, items: list[dict]) -> None:
+        with self.table.batch_writer(overwrite_by_pkeys=["PK", "SK"]) as batch:
+            for it in items:
+                batch.put_item(Item={"PK": f"TENANT#{tenant_id}#DAY#{day}", "SK": f"EMP#{it['pin']}", **it})
+
+    def get_day_results(self, tenant_id: str, day: str) -> list[dict]:
+        resp = self.table.query(KeyConditionExpression=Key("PK").eq(f"TENANT#{tenant_id}#DAY#{day}"))
+        return resp.get("Items", [])
