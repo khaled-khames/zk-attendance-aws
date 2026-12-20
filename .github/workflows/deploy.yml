@@ -1,7 +1,8 @@
 name: deploy
 
 # Deploys main to AWS after tests pass. Uses GitHub OIDC: no AWS keys are stored in GitHub.
-# Needs repo variable AWS_DEPLOY_ROLE_ARN (output of `scripts/deploy.sh bootstrap`).
+# Role comes from `scripts/deploy.sh bootstrap`; override with repo variable AWS_DEPLOY_ROLE_ARN.
+# An account ID is not a secret: the role only trusts this repo's main branch.
 
 on:
   workflow_run:
@@ -20,7 +21,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: ${{ vars.AWS_DEPLOY_ROLE_ARN != '' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success') }}
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     env:
       AWS_REGION: ${{ vars.AWS_REGION || 'eu-north-1' }}
@@ -28,7 +29,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN || 'arn:aws:iam::575528165323:role/zk-attendance-github-deploy' }}
           aws-region: ${{ env.AWS_REGION }}
       - uses: hashicorp/setup-terraform@v3
         with:
