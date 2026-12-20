@@ -181,7 +181,7 @@
           <p>${esc(t.pitch)}</p>
           <ul>${t.bullets.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>
         </div>
-        <small>${esc(t.built)} · <a href="https://github.com/khaled-khames/zk-attendance-aws" style="color:#5eead4">GitHub</a></small>
+        <small>${esc(t.built)}</small>
       </aside>
       <main class="auth-main"><div class="auth-card">
         <div style="display:flex;justify-content:flex-end;margin-bottom:24px"><button class="link" data-lang>${esc(t.other)}</button></div>
