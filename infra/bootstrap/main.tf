@@ -24,6 +24,12 @@ variable "github_repo" {
   default     = "khaled-khames/zk-attendance-aws"
 }
 
+variable "github_oidc_subject" {
+  description = "Exact OIDC sub claim. Newer GitHub tokens embed owner/repo IDs (owner@ID/repo@ID); copy it from the CloudTrail AssumeRoleWithWebIdentity event if needed."
+  type        = string
+  default     = "repo:khaled-khames@349212737/zk-attendance-aws@1504140867:ref:refs/heads/main"
+}
+
 variable "create_oidc_provider" {
   description = "false if the account already has token.actions.githubusercontent.com"
   type        = bool
@@ -93,9 +99,11 @@ resource "aws_iam_role" "deploy" {
       Principal = { Federated = local.oidc_arn }
       Action    = "sts:AssumeRoleWithWebIdentity"
       Condition = {
-        StringEquals = { "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com" }
         # Only the main branch of this repo may deploy (not forks, not PRs).
-        StringLike = { "token.actions.githubusercontent.com:sub" = "repo:${var.github_repo}:ref:refs/heads/main" }
+        StringEquals = {
+          "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
+          "token.actions.githubusercontent.com:sub" = var.github_oidc_subject
+        }
       }
     }]
   })
