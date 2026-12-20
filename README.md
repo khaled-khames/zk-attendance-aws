@@ -5,7 +5,8 @@
 The device pushes every punch to AWS over ZKTeco's own ADMS (PUSH SDK) protocol, in real time, and picks up commands
 (add employee, remove employee, reboot) from the server. Fingerprint and face templates never leave the device.
 
-> Status: step 2 of 4 — device protocol + AWS ingestion + 24/7 device simulator. The company dashboard is next.
+> Status: step 3 of 4 — device protocol, AWS ingestion, 24/7 simulator and the company dashboard are live.
+> **Live demo:** https://d2ya8e16yapwsp.cloudfront.net (press *Open the demo*, no sign-up needed).
 
 [العربية ↓](#بالعربية)
 
@@ -38,6 +39,31 @@ flowchart LR
 | Idempotent punch keys | Devices re-send a batch when they miss the reply. `(day, time, pin, device)` + conditional put = no duplicates. |
 | Unknown devices → `PENDING` | A new device appears in the dashboard to be claimed, and gets `403` on upload so it **keeps** its logs and re-sends them after it is claimed. |
 | Simulator talks HTTP to CloudFront | It exercises the exact path a real old device uses, and has no AWS data permissions at all. |
+
+## The dashboard
+
+Each company signs up and gets its own isolated tenant. The tenant ID lives in a Cognito attribute the user cannot
+write; the API reads it only from the verified token, never from the request.
+
+| Page | What it does |
+|---|---|
+| Today | Live punches, who is present / late / not in yet, device status (refreshes every 30 s) |
+| Attendance | Per-day table: check-in/out, late, early leave, overtime, worked hours, status; CSV export |
+| Employees | Shift, days off and grace period per employee; push or remove an employee on a device |
+| Devices | Connect a device by serial number, reboot / sync remotely, command history |
+
+```mermaid
+flowchart LR
+  B[Browser<br/>static SPA on S3 + CloudFront] -->|sign in| C[Cognito user pool]
+  B -->|JWT| A[API Gateway HTTP API<br/>JWT authorizer]
+  A --> F[API Lambda] --> DB[(DynamoDB)]
+  C -->|post-confirmation| P[Lambda: create tenant]
+  E[EventBridge 00:30 Riyadh] --> N[Nightly attendance Lambda] --> DB
+```
+
+Attendance rules: a shift's window runs from 4 h before start to 6 h after end (overnight shifts end the next day);
+lateness counts only beyond the grace period; a check-out needs at least 30 minutes after check-in, so a double tap
+is not mistaken for leaving.
 
 ## Privacy by design (Saudi PDPL)
 
