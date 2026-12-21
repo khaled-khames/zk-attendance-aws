@@ -6,7 +6,7 @@ The device pushes every punch to AWS over ZKTeco's own ADMS (PUSH SDK) protocol,
 (add employee, remove employee, reboot) from the server. Fingerprint and face templates never leave the device.
 
 > Status: step 3 of 4 — device protocol, AWS ingestion, 24/7 simulator and the company dashboard are live.
-> **Live demo:** https://d2ya8e16yapwsp.cloudfront.net (press *Open the demo*, no sign-up needed).
+> **Live demo:** https://khaledkhames.com/attendance (press *Open the demo*, no sign-up needed).
 
 [العربية ↓](#بالعربية)
 
